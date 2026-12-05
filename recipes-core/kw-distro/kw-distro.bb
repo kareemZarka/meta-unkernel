@@ -26,4 +26,4 @@ pkg_postinst:${PN}() {
 }
 
 FILES:${PN} = "${datadir}/kw-distro ${sysconfdir}/sudoers.d/kw-user ${libdir}/kw-distro"
-RDEPENDS:${PN} = "sudo sysvinit-inittab"
+RDEPENDS:${PN} = "os-release sudo sysvinit-inittab"

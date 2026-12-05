@@ -38,7 +38,8 @@ status.textContent = "Loading the kernel (13 MB)...";
 const t0 = performance.now(), dec = new TextDecoder();
 let prompt = false;
 // ponytail: one CPU and no network; SMP needs cross-origin isolation (coi-serviceworker on Pages).
-const vm = await createKernel({
+let vm;  // onOutput may run before createKernel() returns
+vm = await createKernel({
   distro: image,
   consoleSize: { cols: term.cols, rows: term.rows },
   onOutput: (bytes) => {
@@ -46,6 +47,8 @@ const vm = await createKernel({
     if (!prompt && dec.decode(bytes).includes("$ ")) {
       prompt = true;
       status.textContent = `Booted to a shell in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+      // Show where the user space comes from: Yocto (the kernel is unkernel's).
+      vm?.write("cat /etc/os-release /usr/lib/kw-image\n");
     }
   },
 });
