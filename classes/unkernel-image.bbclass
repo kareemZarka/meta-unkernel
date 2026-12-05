@@ -1,0 +1,14 @@
+# Added to every image for MACHINE = "unkernel" (IMAGE_CLASSES in the machine
+# config), so core-image-minimal and friends boot under unkernel unchanged.
+
+# unkernel's SDK and its console login run programs as "user", with
+# passwordless sudo (kw-distro installs the sudoers drop-in).
+inherit extrausers
+EXTRA_USERS_PARAMS:append = " useradd -m -s /bin/sh user; usermod -p '' user;"
+
+# /usr/lib/kw-image: an id that changes with every image, so unkernel knows
+# when to reset a saved overlay.
+ROOTFS_POSTPROCESS_COMMAND += "unkernel_image_id;"
+unkernel_image_id() {
+	echo "${IMAGE_NAME}" > ${IMAGE_ROOTFS}${libdir}/kw-image
+}

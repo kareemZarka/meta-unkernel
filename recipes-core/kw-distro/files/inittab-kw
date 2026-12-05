@@ -1,0 +1,9 @@
+
+# unkernel: the kw layer's rc, welcome and net, the console's login shell on
+# hvc0 (kwbox tty login: the user "user") and kwbox tty serve, which the host's
+# exec(), spawn() and terminal sessions need.
+kwrc::sysinit:/usr/lib/kw/rc
+kwwl::sysinit:/usr/lib/kw/welcome
+kwnt::sysinit:/usr/lib/kw/net
+hvc0:2345:respawn:/usr/bin/kwbox tty login
+kwsv:2345:respawn:/usr/bin/kwbox tty serve
