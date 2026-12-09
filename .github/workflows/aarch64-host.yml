@@ -1,0 +1,82 @@
+# Build on an aarch64 Linux host (GitHub's free arm64 runners for public
+# repositories): the native tools' aarch64 tarballs, and on request the
+# whole image (LLVM, the kernel, the root disk and the page).
+name: aarch64 build host
+
+on:
+  push:
+    paths:
+      - "recipes-devtools/unkernel-tools/**"
+      - ".github/workflows/aarch64-host.yml"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Also build core-image-minimal (LLVM, kernel, image: hours)"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
+          df -h /
+
+      - name: Host packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy gawk wget git diffstat unzip texinfo gcc build-essential chrpath socat \
+            cpio python3 python3-pip python3-pexpect xz-utils debianutils iputils-ping python3-git \
+            python3-jinja2 python3-subunit zstd lz4 file locales libacl1
+          sudo locale-gen en_US.UTF-8
+          # bitbake needs unprivileged user namespaces, which Ubuntu 24.04 restricts.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: bitbake-setup
+        run: |
+          git clone -q --depth 1 -b 2.18 https://git.openembedded.org/bitbake ~/bitbake
+          ~/bitbake/bin/bitbake-setup --setting default top-dir-prefix ~/build \
+            init --non-interactive --setup-dir-name unkernel bitbake-setup.conf.json unkernel machine/unkernel
+
+      - name: Native tools (aarch64 tarballs)
+        run: |
+          cd ~/build/bitbake-builds/unkernel/build
+          . ./init-build-env
+          bitbake nodejs-bin-native zig-bin-native binaryen-bin-native
+          bin="tmp/sysroots-components/$(uname -m)"
+          # shellcheck disable=SC2016 # a JavaScript template, for node
+          "$bin/nodejs-bin-native/usr/bin/node" -p '`node ${process.version} ${process.arch}`'
+          echo "zig $("$bin/zig-bin-native/usr/bin/zig" version)"
+          "$bin/binaryen-bin-native/usr/bin/wasm-opt" --version
+
+      - name: core-image-minimal
+        if: github.event_name == 'workflow_dispatch' && inputs.full
+        run: |
+          cd ~/build/bitbake-builds/unkernel/build
+          . ./init-build-env
+          bitbake core-image-minimal
+          df -h /
+
+      - name: Upload the image and page
+        if: github.event_name == 'workflow_dispatch' && inputs.full && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unkernel-image
+          path: |
+            ~/build/bitbake-builds/unkernel/build/tmp/deploy/images/unkernel/unkernel-web
+            ~/build/bitbake-builds/unkernel/build/tmp/deploy/images/unkernel/core-image-minimal-unkernel.rootfs.erofs
+
+      - name: Upload the failed tasks' logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            ~/build/bitbake-builds/unkernel/build/tmp/log
+            ~/build/bitbake-builds/unkernel/build/tmp/work/*/*/*/temp/log.do_*
+          if-no-files-found: ignore

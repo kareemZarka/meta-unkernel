@@ -69,7 +69,7 @@ npx unkernel tmp/deploy/images/unkernel/unkernel-kernel/unkernel.wasm --cpus $(n
 ```
 
 It needs Node.js 24 or newer (JSPI); the build has one in
-`tmp/sysroots-components/x86_64/nodejs-bin-native/usr/bin`. `--cpus N`
+`tmp/sysroots-components/<build arch>/nodejs-bin-native/usr/bin`. `--cpus N`
 (capped at 16) runs the SMP build of the kernel, which `unkernel.wasm` carries as
 a patch (`UNKERNEL_SMP = "0"` in the recipe leaves it out); without it, one
 CPU. Without the kernel argument, unkernel uses its released kernel. You
@@ -241,7 +241,7 @@ and `UNKERNEL_MAKE_ARGS` passes extra make arguments.
 The toolchain is built too: `unkernel-llvm-native` (LLVM 22.1.8's clang and
 wasm-ld with unkernel's `kernel/patches/llvm`, pinned on their own so a kernel
 bump does not rebuild LLVM, plus an `--emit-relocs` fix), and prebuilt Zig,
-Binaryen and Node.js.
+Binaryen and Node.js, for x86_64 and aarch64 Linux build hosts.
 
 ## Not done yet
 
