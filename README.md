@@ -8,6 +8,11 @@ With `MACHINE = "unkernel"`, any image works as it is, `core-image-minimal`
 included. The layer also builds unkernel's kernel itself (`linux-unkernel`)
 and a web page that boots the image in the browser.
 
+Try it: <https://thomas-roos.github.io/meta-unkernel/> (`unkernel-image-demo`
+with Doom, 38 MB).
+
+![The page booting unkernel-image-demo to a shell in 7 s on 16 CPUs, then Doom](docs/images/boot.gif)
+
 ## Build
 
 Everything is declared in `bitbake-setup.conf.json`: layers pinned by SHA
@@ -26,6 +31,17 @@ cd ~/git/meta-unkernel-build/bitbake-builds/unkernel/build
 bitbake core-image-minimal          # root disk, kernel and web page
                                     # (long the first time: builds LLVM)
 ```
+
+`unkernel-image-demo` is `core-image-minimal` plus `glimmer`, unkernel's
+small game on the display (fbdev, evdev, ALSA): log in and run `glimmer`
+(the login says so when there is a display).
+
+The configuration `unkernel-demo` (`... bitbake-setup.conf.json unkernel-demo
+machine/unkernel`, or `bitbake-config-build enable-fragment unkernel/doom` in
+an existing build) also puts Doom in every image: `doomgeneric`, id
+Software's engine (GPL) on the framebuffer and evdev, with Freedoom Phase 1
+as its game data (BSD; no commercial WAD). Run `doom`. The GitHub Pages
+image is `unkernel-image-demo` from this configuration (38 MB).
 
 Results in `tmp/deploy/images/unkernel/`:
 
@@ -77,6 +93,8 @@ data disk's writes in memory.
 
 ### In the browser
 
+![Doom (doomgeneric with Freedoom) on the page's display, above the terminal](docs/images/doom.png)
+
 Every image build also deploys `unkernel-web`: unkernel's browser SDK (from
 its npm package, checksummed in the recipe) with this layer's kernel
 (`UNKERNEL_WEB_KERNEL = ""` keeps unkernel's released one), xterm.js and a
@@ -98,13 +116,20 @@ Before it boots, the page asks for:
 - **Keep changes in this browser** (on by default): the data disk lives in
   the browser's IndexedDB, so changes to `/` survive a reload. Only one tab
   owns it; other tabs get a memory copy. The disk belongs to the page and the
-  image (its ETag or Last-Modified): a new image starts from an empty disk,
-  and the old one is deleted.
+  image's URL: a newly published image (its file name has its hash) starts
+  from an empty disk, and the old one is deleted. Served from the deploy
+  directory, the image keeps its name across builds: tick the next box after
+  a rebuild.
 - **Start from an empty disk**: forget the saved changes.
+- **Display**: the screen a program gets when it opens `/dev/fb0` (with the
+  keyboard and a pointer as evdev devices): 640x480, 1280x720, the window's
+  size, or none. It shows above the terminal while a program has it open;
+  the program may set its own size. `unkernel-image-demo` (below) has one.
 - **Share a folder...**: mount a folder of your machine in the guest, at
   `/mnt/host` unless you change the path. See below.
 
-URL parameters preset the form: `?cpus=N`, `?persist=0`, `?reset=1`.
+URL parameters preset the form: `?cpus=N`, `?persist=0`, `?reset=1`,
+`?display=WxH|window|0`.
 Network goes through a Wisp proxy (TCP only, no ICMP); `?net=0` disables
 it, `?wisp=<url>` picks another.
 
@@ -128,7 +153,11 @@ With the CLI, `--mount HOSTDIR:GUESTPATH[:ro]` does the same (repeatable,
 no such limits).
 
 `scripts/publish-pages.sh tmp/deploy/images/unkernel` puts the page and the
-image on the `gh-pages` branch for GitHub Pages.
+image on the `gh-pages` branch for GitHub Pages (`PAGES_REMOTE` sets the
+repository, default the layer's `origin`). The image gets its content hash
+in its name and `image.txt` names it; the page reads that, and checks the
+image's ranges by size only (GitHub Pages' edge nodes serve one file with
+ETags a second apart, unkernel#239).
 
 ## What the machine does
 
